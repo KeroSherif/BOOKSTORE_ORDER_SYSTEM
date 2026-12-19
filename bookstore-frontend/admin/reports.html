@@ -1,0 +1,159 @@
+<!doctype html>
+
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta content="width=device-width, initial-scale=1" name="viewport" />
+        <title>Reports | Raff admin</title>
+        <link href="data:," rel="icon" />
+        <link href="../assets/style.css" rel="stylesheet" />
+        <script defer="" src="../assets/app.js"></script>
+    </head>
+    <body>
+        <div class="admin">
+            <aside class="sidebar">
+                <p><span class="logo">Raff</span> Admin</p>
+                <nav>
+                    <a href="books.html">Books</a>
+                    <a href="add_book.html">Add a book</a>
+                    <a href="orders.html">Publisher orders</a>
+                    <a aria-current="page" href="reports.html">Reports</a>
+                    <a href="../login.html">Log out</a>
+                </nav>
+            </aside>
+            <div class="admin-page">
+                <h1>Reports</h1>
+                <form action="reports.html" class="reports" data-demo="" method="post">
+                    <section class="panel full">
+                        <h2>Total sales</h2>
+                        <div class="sales">
+                            <div class="fields">
+                                <label
+                                    >From <input max="2026-12-18" name="from" required="" type="date" value="2026-11-18"
+                                /></label>
+                                <label>To <input max="2026-12-18" name="to" required="" type="date" value="2026-12-18" /></label>
+                                <div class="field-action"><button class="button outline">Show sales</button></div>
+                            </div>
+                            <p class="figure"><strong>14</strong> books sold</p>
+                            <p class="figure"><strong class="gold">3,750 EGP</strong> total sales</p>
+                        </div>
+                    </section>
+                    <section class="panel">
+                        <h2>Top 5 customers <small>Last 3 months</small></h2>
+                        <ol class="bars">
+                            <li>
+                                <span class="row"><span>Omar Hassan</span><strong>2,115 EGP</strong></span>
+                                <span class="bar" style="width: 100%"></span>
+                            </li>
+                            <li>
+                                <span class="row"><span>Sara Adel</span><strong>1,575 EGP</strong></span>
+                                <span class="bar" style="width: 74%"></span>
+                            </li>
+                            <li>
+                                <span class="row"><span>Nour Khaled</span><strong>1,350 EGP</strong></span>
+                                <span class="bar" style="width: 64%"></span>
+                            </li>
+                            <li>
+                                <span class="row"><span>Youssef Samir</span><strong>765 EGP</strong></span>
+                                <span class="bar" style="width: 36%"></span>
+                            </li>
+                            <li>
+                                <span class="row"><span>Mariam Tarek</span><strong>740 EGP</strong></span>
+                                <span class="bar" style="width: 35%"></span>
+                            </li>
+                        </ol>
+                    </section>
+                    <section class="panel">
+                        <h2>Top 3 books</h2>
+                        <label
+                            >Category
+                            <select name="category">
+                                <option selected="">Science</option>
+                                <option>Art</option>
+                                <option>Religion</option>
+                                <option>History</option>
+                                <option>Geography</option>
+                            </select></label
+                        >
+                        <div>
+                            <div class="columns">
+                                <div><strong>5 sold</strong> <span class="column science" style="height: 170px"></span></div>
+                                <div><strong>3 sold</strong> <span class="column science" style="height: 102px"></span></div>
+                                <div><strong>2 sold</strong> <span class="column science" style="height: 68px"></span></div>
+                            </div>
+                            <span class="board"></span>
+                            <ol class="columns names">
+                                <li>Cosmos</li>
+                                <li>The Selfish Gene</li>
+                                <li>A Brief History of Time</li>
+                            </ol>
+                        </div>
+                    </section>
+                    <section class="panel">
+                        <h2>Times ordered from publisher</h2>
+                        <label
+                            >Book
+                            <select name="isbn">
+                                <option selected="" value="9780000000001">Cosmos</option>
+                                <option value="9780000000002">The Story of Art</option>
+                                <option value="9780000000003">The Muqaddimah</option>
+                                <option value="9780000000004">Prisoners of Geography</option>
+                                <option value="9780000000005">The World's Religions</option>
+                                <option value="9780000000006">On the Origin of Species</option>
+                                <option value="9780000000007">Ways of Seeing</option>
+                                <option value="9780000000008">The Histories</option>
+                                <option value="9780000000009">A Brief History of Time</option>
+                                <option value="9780000000010">Guns, Germs, and Steel</option>
+                                <option value="9780000000011">A History of God</option>
+                                <option value="9780000000012">The Lives of the Artists</option>
+                                <option value="9780000000013">The Grand Design</option>
+                                <option value="9780000000014">The Selfish Gene</option>
+                                <option value="9780000000015">The Revenge of Geography</option>
+                                <option value="9780000000016">SPQR</option>
+                            </select></label
+                        >
+                        <p class="figure"><strong>0</strong> orders placed for this book</p>
+                    </section>
+                    <section class="panel">
+                        <div class="row">
+                            <h2>Pending orders</h2>
+                            <a class="gold" href="orders.html">Confirm orders</a>
+                        </div>
+                        <div class="table-box">
+                            <table class="small-table">
+                                <thead>
+                                    <tr>
+                                        <th>Order</th>
+                                        <th>ISBN</th>
+                                        <th>Copies</th>
+                                        <th>Ordered on</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <th scope="row">208</th>
+                                        <td>9780000000003</td>
+                                        <td>20</td>
+                                        <td>16 Dec 2026</td>
+                                    </tr>
+                                    <tr>
+                                        <th scope="row">207</th>
+                                        <td>9780000000007</td>
+                                        <td>20</td>
+                                        <td>15 Dec 2026</td>
+                                    </tr>
+                                    <tr>
+                                        <th scope="row">206</th>
+                                        <td>9780000000011</td>
+                                        <td>20</td>
+                                        <td>11 Dec 2026</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </form>
+            </div>
+        </div>
+    </body>
+</html>

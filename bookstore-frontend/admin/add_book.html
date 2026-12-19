@@ -1,0 +1,84 @@
+<!doctype html>
+
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta content="width=device-width, initial-scale=1" name="viewport" />
+        <title>Add a book | Raff admin</title>
+        <link href="data:," rel="icon" />
+        <link href="../assets/style.css" rel="stylesheet" />
+        <script defer="" src="../assets/app.js"></script>
+    </head>
+    <body>
+        <div class="admin">
+            <aside class="sidebar">
+                <p><span class="logo">Raff</span> Admin</p>
+                <nav>
+                    <a href="books.html">Books</a>
+                    <a aria-current="page" href="add_book.html">Add a book</a>
+                    <a href="orders.html">Publisher orders</a>
+                    <a href="reports.html">Reports</a>
+                    <a href="../login.html">Log out</a>
+                </nav>
+            </aside>
+            <div class="admin-page">
+                <h1>Add a book</h1>
+                <main class="split">
+                    <form action="books.html" class="form" data-demo="" method="post">
+                        <div class="fields">
+                            <label class="wide">Title <input data-preview="title" name="title" required="" value="" /></label>
+                            <label data-author=""><span>Author</span> <input name="authors[]" required="" value="" /></label>
+                            <div class="field-action">
+                                <button class="button outline" data-add-author="" type="button">Add another author</button>
+                            </div>
+                        </div>
+                        <div class="fields">
+                            <label>ISBN <input name="isbn" required="" value="" /></label>
+                            <label
+                                >Publisher
+                                <select name="publisher">
+                                    <option>Ballantine Books</option>
+                                    <option>Bantam Books</option>
+                                    <option>Elliott &amp; Thompson</option>
+                                    <option>HarperOne</option>
+                                    <option>John Murray</option>
+                                    <option>Oxford University Press</option>
+                                    <option>Penguin</option>
+                                    <option>Phaidon</option>
+                                    <option>Princeton University Press</option>
+                                    <option>Profile Books</option>
+                                    <option>Random House</option>
+                                    <option>W. W. Norton</option>
+                                </select></label
+                            >
+                            <label
+                                >Category
+                                <select data-preview="category" name="category">
+                                    <option selected="">Science</option>
+                                    <option>Art</option>
+                                    <option>Religion</option>
+                                    <option>History</option>
+                                    <option>Geography</option>
+                                </select></label
+                            >
+                            <label
+                                >Publication year <input max="2026" min="1000" name="year" required="" type="number" value=""
+                            /></label>
+                            <label
+                                >Price (EGP) <input min="0.01" name="price" required="" step="0.01" type="number" value=""
+                            /></label>
+                            <label>Copies in stock <input min="0" name="stock" required="" type="number" value="" /></label>
+                            <label>Minimum stock <input min="0" name="threshold" required="" type="number" value="" /></label>
+                        </div>
+                        <div><button class="button">Add book</button></div>
+                    </form>
+                    <section aria-hidden="true" class="preview">
+                        <p class="muted">On the shelf</p>
+                        <div class="spine" data-spine=""><span>Untitled</span></div>
+                        <span class="board"></span>
+                    </section>
+                </main>
+            </div>
+        </div>
+    </body>
+</html>

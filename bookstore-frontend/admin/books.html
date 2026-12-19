@@ -1,0 +1,288 @@
+<!doctype html>
+
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta content="width=device-width, initial-scale=1" name="viewport" />
+        <title>Books | Raff admin</title>
+        <link href="data:," rel="icon" />
+        <link href="../assets/style.css" rel="stylesheet" />
+        <script defer="" src="../assets/app.js"></script>
+    </head>
+    <body>
+        <div class="admin">
+            <aside class="sidebar">
+                <p><span class="logo">Raff</span> Admin</p>
+                <nav>
+                    <a aria-current="page" href="books.html">Books</a>
+                    <a href="add_book.html">Add a book</a>
+                    <a href="orders.html">Publisher orders</a>
+                    <a href="reports.html">Reports</a>
+                    <a href="../login.html">Log out</a>
+                </nav>
+            </aside>
+            <div class="admin-page">
+                <div class="title-row">
+                    <h1>Books</h1>
+                    <a class="button" href="add_book.html">Add a book</a>
+                </div>
+                <form action="books.html" class="fields" data-demo="" method="post" role="search">
+                    <label>Title, ISBN, author or publisher <input name="q" type="search" value="" /></label>
+                    <label
+                        >Category
+                        <select name="category">
+                            <option value="">All categories</option>
+                            <option>Science</option>
+                            <option>Art</option>
+                            <option>Religion</option>
+                            <option>History</option>
+                            <option>Geography</option>
+                        </select></label
+                    >
+                    <div class="field-action"><button class="button outline">Search</button></div>
+                </form>
+                <main class="table-box">
+                    <table class="wide-table">
+                        <thead>
+                            <tr>
+                                <th>Title</th>
+                                <th>ISBN</th>
+                                <th>Category</th>
+                                <th>Price</th>
+                                <th>In stock</th>
+                                <th>Minimum</th>
+                                <th class="end"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <th scope="row">
+                                    <div class="book-cell"><span class="mini small science"></span>Cosmos</div>
+                                </th>
+                                <td>9780000000001</td>
+                                <td>Science</td>
+                                <td>240 EGP</td>
+                                <td>12</td>
+                                <td>5</td>
+                                <td class="end">
+                                    <a aria-label="Edit Cosmos" class="button outline" href="edit_book.html">Edit</a>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">
+                                    <div class="book-cell"><span class="mini small art"></span>The Story of Art</div>
+                                </th>
+                                <td>9780000000002</td>
+                                <td>Art</td>
+                                <td>420 EGP</td>
+                                <td>8</td>
+                                <td>5</td>
+                                <td class="end">
+                                    <a aria-label="Edit The Story of Art" class="button outline" href="edit_book.html">Edit</a>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">
+                                    <div class="book-cell"><span class="mini small history"></span>The Muqaddimah</div>
+                                </th>
+                                <td>9780000000003</td>
+                                <td>History</td>
+                                <td>310 EGP</td>
+                                <td><span class="low">3, below minimum</span></td>
+                                <td>10</td>
+                                <td class="end">
+                                    <a aria-label="Edit The Muqaddimah" class="button outline" href="edit_book.html">Edit</a>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">
+                                    <div class="book-cell"><span class="mini small geography"></span>Prisoners of Geography</div>
+                                </th>
+                                <td>9780000000004</td>
+                                <td>Geography</td>
+                                <td>265 EGP</td>
+                                <td>15</td>
+                                <td>5</td>
+                                <td class="end">
+                                    <a aria-label="Edit Prisoners of Geography" class="button outline" href="edit_book.html"
+                                        >Edit</a
+                                    >
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">
+                                    <div class="book-cell"><span class="mini small religion"></span>The World's Religions</div>
+                                </th>
+                                <td>9780000000005</td>
+                                <td>Religion</td>
+                                <td>230 EGP</td>
+                                <td>6</td>
+                                <td>5</td>
+                                <td class="end">
+                                    <a aria-label="Edit The World's Religions" class="button outline" href="edit_book.html"
+                                        >Edit</a
+                                    >
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">
+                                    <div class="book-cell"><span class="mini small science"></span>On the Origin of Species</div>
+                                </th>
+                                <td>9780000000006</td>
+                                <td>Science</td>
+                                <td>190 EGP</td>
+                                <td>20</td>
+                                <td>10</td>
+                                <td class="end">
+                                    <a aria-label="Edit On the Origin of Species" class="button outline" href="edit_book.html"
+                                        >Edit</a
+                                    >
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">
+                                    <div class="book-cell"><span class="mini small art"></span>Ways of Seeing</div>
+                                </th>
+                                <td>9780000000007</td>
+                                <td>Art</td>
+                                <td>175 EGP</td>
+                                <td><span class="low">2, below minimum</span></td>
+                                <td>5</td>
+                                <td class="end">
+                                    <a aria-label="Edit Ways of Seeing" class="button outline" href="edit_book.html">Edit</a>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">
+                                    <div class="book-cell"><span class="mini small history"></span>The Histories</div>
+                                </th>
+                                <td>9780000000008</td>
+                                <td>History</td>
+                                <td>280 EGP</td>
+                                <td>9</td>
+                                <td>5</td>
+                                <td class="end">
+                                    <a aria-label="Edit The Histories" class="button outline" href="edit_book.html">Edit</a>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">
+                                    <div class="book-cell"><span class="mini small science"></span>A Brief History of Time</div>
+                                </th>
+                                <td>9780000000009</td>
+                                <td>Science</td>
+                                <td>255 EGP</td>
+                                <td>14</td>
+                                <td>5</td>
+                                <td class="end">
+                                    <a aria-label="Edit A Brief History of Time" class="button outline" href="edit_book.html"
+                                        >Edit</a
+                                    >
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">
+                                    <div class="book-cell"><span class="mini small history"></span>Guns, Germs, and Steel</div>
+                                </th>
+                                <td>9780000000010</td>
+                                <td>History</td>
+                                <td>330 EGP</td>
+                                <td>7</td>
+                                <td>5</td>
+                                <td class="end">
+                                    <a aria-label="Edit Guns, Germs, and Steel" class="button outline" href="edit_book.html"
+                                        >Edit</a
+                                    >
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">
+                                    <div class="book-cell"><span class="mini small religion"></span>A History of God</div>
+                                </th>
+                                <td>9780000000011</td>
+                                <td>Religion</td>
+                                <td>295 EGP</td>
+                                <td><span class="low">0, below minimum</span></td>
+                                <td>5</td>
+                                <td class="end">
+                                    <a aria-label="Edit A History of God" class="button outline" href="edit_book.html">Edit</a>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">
+                                    <div class="book-cell"><span class="mini small art"></span>The Lives of the Artists</div>
+                                </th>
+                                <td>9780000000012</td>
+                                <td>Art</td>
+                                <td>260 EGP</td>
+                                <td>5</td>
+                                <td>5</td>
+                                <td class="end">
+                                    <a aria-label="Edit The Lives of the Artists" class="button outline" href="edit_book.html"
+                                        >Edit</a
+                                    >
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">
+                                    <div class="book-cell"><span class="mini small science"></span>The Grand Design</div>
+                                </th>
+                                <td>9780000000013</td>
+                                <td>Science</td>
+                                <td>270 EGP</td>
+                                <td>8</td>
+                                <td>5</td>
+                                <td class="end">
+                                    <a aria-label="Edit The Grand Design" class="button outline" href="edit_book.html">Edit</a>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">
+                                    <div class="book-cell"><span class="mini small science"></span>The Selfish Gene</div>
+                                </th>
+                                <td>9780000000014</td>
+                                <td>Science</td>
+                                <td>225 EGP</td>
+                                <td>11</td>
+                                <td>5</td>
+                                <td class="end">
+                                    <a aria-label="Edit The Selfish Gene" class="button outline" href="edit_book.html">Edit</a>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">
+                                    <div class="book-cell">
+                                        <span class="mini small geography"></span>The Revenge of Geography
+                                    </div>
+                                </th>
+                                <td>9780000000015</td>
+                                <td>Geography</td>
+                                <td>285 EGP</td>
+                                <td>10</td>
+                                <td>5</td>
+                                <td class="end">
+                                    <a aria-label="Edit The Revenge of Geography" class="button outline" href="edit_book.html"
+                                        >Edit</a
+                                    >
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">
+                                    <div class="book-cell"><span class="mini small history"></span>SPQR</div>
+                                </th>
+                                <td>9780000000016</td>
+                                <td>History</td>
+                                <td>345 EGP</td>
+                                <td>6</td>
+                                <td>5</td>
+                                <td class="end">
+                                    <a aria-label="Edit SPQR" class="button outline" href="edit_book.html">Edit</a>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </main>
+            </div>
+        </div>
+    </body>
+</html>

@@ -1,0 +1,63 @@
+<!doctype html>
+
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta content="width=device-width, initial-scale=1" name="viewport" />
+        <title>Profile | Raff</title>
+        <link href="data:," rel="icon" />
+        <link href="assets/style.css" rel="stylesheet" />
+        <script defer="" src="assets/app.js"></script>
+    </head>
+    <body>
+        <div class="page">
+            <header class="topbar">
+                <a class="logo" href="books.html">Raff</a>
+                <nav>
+                    <a href="books.html">Books</a>
+                    <a href="orders.html">My orders</a>
+                    <a aria-current="page" href="profile.html">Profile</a>
+                    <a href="login.html">Log out</a>
+                    <a class="cart-link" href="cart.html">Cart (3)</a>
+                </nav>
+            </header>
+            <h1>Profile</h1>
+            <main class="split">
+                <form action="profile.html" class="form" data-demo="" method="post">
+                    <h2>Your details</h2>
+                    <div class="fields">
+                        <label>First name <input autocomplete="given-name" name="first_name" required="" value="Sara" /></label>
+                        <label>Last name <input autocomplete="family-name" name="last_name" required="" value="Adel" /></label>
+                        <label
+                            >Email <input autocomplete="email" name="email" required="" type="email" value="sara@example.com"
+                        /></label>
+                        <label
+                            >Phone <input autocomplete="tel" name="phone" required="" type="tel" value="0100 000 0000"
+                        /></label>
+                        <label class="wide"
+                            >Shipping address
+                            <input autocomplete="street-address" name="address" required="" value="12 Fouad Street, Alexandria"
+                        /></label>
+                    </div>
+
+                    <div><button class="button">Save details</button></div>
+                </form>
+                <form action="profile.html" class="form side" data-demo="" method="post">
+                    <h2>Change password</h2>
+                    <label
+                        >Current password <input autocomplete="current-password" name="current" required="" type="password"
+                    /></label>
+                    <label
+                        >New password <input autocomplete="new-password" minlength="8" name="new" required="" type="password"
+                    /></label>
+                    <label
+                        >Repeat new password
+                        <input autocomplete="new-password" minlength="8" name="repeat" required="" type="password"
+                    /></label>
+
+                    <div><button class="button outline">Change password</button></div>
+                </form>
+            </main>
+        </div>
+    </body>
+</html>

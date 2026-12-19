@@ -1,0 +1,82 @@
+<!doctype html>
+
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta content="width=device-width, initial-scale=1" name="viewport" />
+        <title>Your cart | Raff</title>
+        <link href="data:," rel="icon" />
+        <link href="assets/style.css" rel="stylesheet" />
+        <script defer="" src="assets/app.js"></script>
+    </head>
+    <body>
+        <div class="page">
+            <header class="topbar">
+                <a class="logo" href="books.html">Raff</a>
+                <nav>
+                    <a href="books.html">Books</a>
+                    <a href="orders.html">My orders</a>
+                    <a href="profile.html">Profile</a>
+                    <a href="login.html">Log out</a>
+                    <a aria-current="page" class="cart-link" href="cart.html">Cart (3)</a>
+                </nav>
+            </header>
+            <h1>Your cart</h1>
+            <main class="split">
+                <div class="table-box">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Book</th>
+                                <th>Price</th>
+                                <th>Copies</th>
+                                <th>Total</th>
+                                <th class="end"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <th scope="row">
+                                    <div class="book-cell">
+                                        <span class="mini science"></span>
+                                        <div><strong>Cosmos</strong><small>Carl Sagan</small></div>
+                                    </div>
+                                </th>
+                                <td>240 EGP</td>
+                                <td>2</td>
+                                <td>480 EGP</td>
+                                <td class="end">
+                                    <form action="cart.html" data-demo="" method="post">
+                                        <button aria-label="Remove Cosmos" class="text-button">Remove</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">
+                                    <div class="book-cell">
+                                        <span class="mini history"></span>
+                                        <div><strong>The Muqaddimah</strong><small>Ibn Khaldun</small></div>
+                                    </div>
+                                </th>
+                                <td>310 EGP</td>
+                                <td>1</td>
+                                <td>310 EGP</td>
+                                <td class="end">
+                                    <form action="cart.html" data-demo="" method="post">
+                                        <button aria-label="Remove The Muqaddimah" class="text-button">Remove</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <section class="panel summary">
+                    <p class="row muted"><span>Copies</span><span>3</span></p>
+                    <p class="row total"><span>Total</span><strong>790 EGP</strong></p>
+                    <a class="button" href="checkout.html">Check out</a>
+                    <a class="center" href="books.html">Keep browsing</a>
+                </section>
+            </main>
+        </div>
+    </body>
+</html>

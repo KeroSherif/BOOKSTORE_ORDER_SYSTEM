@@ -1,0 +1,55 @@
+<!doctype html>
+
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta content="width=device-width, initial-scale=1" name="viewport" />
+        <title>Check out | Raff</title>
+        <link href="data:," rel="icon" />
+        <link href="assets/style.css" rel="stylesheet" />
+        <script defer="" src="assets/app.js"></script>
+    </head>
+    <body>
+        <div class="page">
+            <header class="topbar">
+                <a class="logo" href="books.html">Raff</a>
+                <nav>
+                    <a href="books.html">Books</a>
+                    <a href="orders.html">My orders</a>
+                    <a href="profile.html">Profile</a>
+                    <a href="login.html">Log out</a>
+                    <a class="cart-link" href="cart.html">Cart (3)</a>
+                </nav>
+            </header>
+            <h1>Check out</h1>
+            <main class="split">
+                <form action="orders.html" autocomplete="off" class="form" data-demo="" method="post">
+                    <div class="fields">
+                        <label class="wide"
+                            >Card number <input inputmode="numeric" maxlength="23" name="card" required=""
+                        /></label>
+                        <label
+                            >Expiry date (MM/YY)
+                            <input
+                                inputmode="numeric"
+                                maxlength="5"
+                                name="expiry"
+                                pattern="(0[1-9]|1[0-2])/\d{2}"
+                                required=""
+                                title="MM/YY, such as 12/30"
+                                value=""
+                        /></label>
+                    </div>
+                    <div><button class="button">Pay 790 EGP</button></div>
+                </form>
+                <section class="panel summary">
+                    <h2>Order summary</h2>
+                    <p class="row"><span>Cosmos × 2</span><span>480 EGP</span></p>
+                    <p class="row"><span>The Muqaddimah × 1</span><span>310 EGP</span></p>
+                    <p class="row total"><span>Total</span><strong>790 EGP</strong></p>
+                    <p class="muted">Ships to 12 Fouad Street, Alexandria. <a href="profile.html">Change address</a></p>
+                </section>
+            </main>
+        </div>
+    </body>
+</html>
