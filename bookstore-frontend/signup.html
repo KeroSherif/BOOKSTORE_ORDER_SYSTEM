@@ -9,21 +9,21 @@
         <link href="assets/style.css" rel="stylesheet" />
         <script defer="" src="assets/app.js"></script>
     </head>
-    <body>
+    <body data-page="signup" data-role="public">
         <div class="page">
             <header class="topbar">
                 <a class="logo" href="books.html">Raff</a>
             </header>
             <main class="split gate">
-                <form action="books.html" class="form" data-demo="" method="post">
+                <form class="form" data-api="auth/register" method="post">
                     <h1>Get your own shelf</h1>
                     <div class="fields">
                         <label>First name <input autocomplete="given-name" name="first_name" required="" value="" /></label>
                         <label>Last name <input autocomplete="family-name" name="last_name" required="" value="" /></label>
-                        <label>Email <input autocomplete="email" name="email" required="" type="email" value="" /></label>
-                        <label>Phone <input autocomplete="tel" name="phone" required="" type="tel" value="" /></label>
+                        <label>Email <input autocomplete="email" name="email_address" required="" type="email" value="" /></label>
+                        <label>Phone <input autocomplete="tel" name="phone_number" required="" type="tel" value="" /></label>
                         <label class="wide"
-                            >Shipping address <input autocomplete="street-address" name="address" required="" value=""
+                            >Shipping address <input autocomplete="street-address" name="shipping_address" required="" value=""
                         /></label>
                         <label>Username <input autocomplete="username" name="username" required="" value="" /></label>
                         <label

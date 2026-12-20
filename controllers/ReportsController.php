@@ -1,213 +1,166 @@
-
 <?php
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../helpers/ApiHelper.php';
 require_once __DIR__ . '/../helpers/AuthHelper.php';
+require_once __DIR__ . '/BookController.php';
 
+// Admin reports (spec section 6). Reports 6e is in PublisherOrderController.
 class ReportsController
 {
-    private $connection;
+    private $db;
 
-    public function __construct()
+    public function __construct($db = null)
     {
-        $database = new Database();
-        $this->connection = $database->getConnection();
+        $this->db = $db ?: (new Database())->getConnection();
     }
 
-    // Check if the current user is an Admin
-    private function requireAdmin()
+    private function validDate($date)
     {
-        return isAdmin();
+        $d = DateTime::createFromFormat('Y-m-d', (string) $date);
+
+        return $d && $d->format('Y-m-d') === $date;
     }
 
-    // Report 1: Total sales within a specific date range
+    // 6a. Total books sold and total price between two dates (inclusive).
     public function getTotalSales($startDate, $endDate)
     {
-        if (!$this->requireAdmin()) {
-            return [
-                'success' => false,
-                'message' => 'Access denied. Admin only.'
-            ];
+        if ($error = requireAdmin()) {
+            return $error;
         }
 
-        $start = DateTime::createFromFormat('!Y-m-d', $startDate);
-        $end = DateTime::createFromFormat('!Y-m-d', $endDate);
-
-        if (
-            !$start ||
-            !$end ||
-            $start->format('Y-m-d') !== $startDate ||
-            $end->format('Y-m-d') !== $endDate
-        ) {
-            return [
-                'success' => false,
-                'message' => 'Invalid date format. Use YYYY-MM-DD.'
-            ];
+        if (!$this->validDate($startDate) || !$this->validDate($endDate)) {
+            return apiFail('Start date and end date are required (YYYY-MM-DD).', 422);
         }
 
         if ($startDate > $endDate) {
-            return [
-                'success' => false,
-                'message' => 'Start date cannot be after end date.'
-            ];
+            return apiFail('The start date must not be after the end date.', 422);
         }
 
-        $sql = "
-            SELECT
-                COALESCE(SUM(oi.quantity), 0) AS total_books_sold,
-                COALESCE(
-                    SUM(oi.quantity * oi.unit_price), 0
-                ) AS total_sales
-            FROM customer_orders co
-            JOIN order_items oi
-                ON co.order_id = oi.order_id
-            WHERE co.order_date >= :start_date
-            AND co.order_date < DATE_ADD(:end_date, INTERVAL 1 DAY)
-        ";
+        $stmt = $this->db->prepare(
+            'SELECT COALESCE(SUM(oi.quantity), 0) AS total_books_sold,
+                    COALESCE(SUM(oi.quantity * oi.unit_price), 0) AS total_sales_price,
+                    COUNT(DISTINCT co.order_no) AS number_of_orders
+             FROM customer_order co
+             JOIN order_item oi ON oi.order_no = co.order_no
+             WHERE co.order_date >= ?
+               AND co.order_date < DATE_ADD(?, INTERVAL 1 DAY)'
+        );
+        $stmt->execute([$startDate, $endDate]);
+        $row = $stmt->fetch();
 
-        $stmt = $this->connection->prepare($sql);
-
-        $stmt->execute([
-            ':start_date' => $startDate,
-            ':end_date' => $endDate
+        return apiOk('OK', [
+            'start_date'        => $startDate,
+            'end_date'          => $endDate,
+            'total_books_sold'  => (int) $row['total_books_sold'],
+            'total_sales_price' => round((float) $row['total_sales_price'], 2),
+            'number_of_orders'  => (int) $row['number_of_orders']
         ]);
-
-        return [
-            'success' => true,
-            'data' => $stmt->fetch()
-        ];
     }
 
-    // Report 2: Top 5 customers in the last 3 months
+    // 6b. Top 5 customers by total purchase amount in the last 3 months.
     public function getTop5CustomersLast3Months()
     {
-        if (!$this->requireAdmin()) {
-            return [
-                'success' => false,
-                'message' => 'Access denied. Admin only.'
+        if ($error = requireAdmin()) {
+            return $error;
+        }
+
+        $stmt = $this->db->query(
+            'SELECT u.username, u.first_name, u.last_name,
+                    SUM(co.total_price) AS total_purchases
+             FROM customer_order co
+             JOIN users u ON u.username = co.username
+             WHERE co.order_date >= NOW() - INTERVAL 3 MONTH
+             GROUP BY u.username, u.first_name, u.last_name
+             ORDER BY total_purchases DESC
+             LIMIT 5'
+        );
+
+        $customers = [];
+        $rank = 1;
+
+        foreach ($stmt->fetchAll() as $row) {
+            $customers[] = [
+                'rank'            => $rank++,
+                'username'        => $row['username'],
+                'name'            => $row['first_name'] . ' ' . $row['last_name'],
+                'total_purchases' => round((float) $row['total_purchases'], 2)
             ];
         }
 
-        $sql = "
-            SELECT
-                u.user_id,
-                CONCAT(u.first_name, ' ', u.last_name) AS customer_name,
-                COUNT(co.order_id) AS total_orders,
-                SUM(co.total_amount) AS total_spent
-            FROM users u
-            JOIN customer_orders co
-                ON u.user_id = co.customer_id
-            WHERE u.role = 'customer'
-            AND co.order_date >= DATE_SUB(NOW(), INTERVAL 3 MONTH)
-            GROUP BY
-                u.user_id,
-                u.first_name,
-                u.last_name
-            ORDER BY total_spent DESC
-            LIMIT 5
-        ";
-
-        $stmt = $this->connection->prepare($sql);
-        $stmt->execute();
-
-        return [
-            'success' => true,
-            'data' => $stmt->fetchAll()
-        ];
+        return apiOk('OK', $customers);
     }
 
-    // Report 3: Top 3 selling books in a specific category
+    // 6c. Top 3 selling books (copies sold) in one category.
     public function getTop3SellingBooksByCategory($category)
     {
-        if (!$this->requireAdmin()) {
-            return [
-                'success' => false,
-                'message' => 'Access denied. Admin only.'
+        if ($error = requireAdmin()) {
+            return $error;
+        }
+
+        if (!in_array($category, BookController::CATEGORIES, true)) {
+            return apiFail('Please choose a valid category.', 422);
+        }
+
+        $stmt = $this->db->prepare(
+            'SELECT b.isbn, b.title, SUM(oi.quantity) AS copies_sold
+             FROM book b
+             JOIN order_item oi ON oi.isbn = b.isbn
+             WHERE b.category = ?
+             GROUP BY b.isbn, b.title
+             ORDER BY copies_sold DESC, b.title
+             LIMIT 3'
+        );
+        $stmt->execute([$category]);
+
+        $books = [];
+        $rank = 1;
+
+        foreach ($stmt->fetchAll() as $row) {
+            $books[] = [
+                'rank'        => $rank++,
+                'isbn'        => $row['isbn'],
+                'title'       => $row['title'],
+                'copies_sold' => (int) $row['copies_sold']
             ];
         }
 
-        $validCategories = [
-            'Science',
-            'Art',
-            'Religion',
-            'History',
-            'Geography'
-        ];
-
-        if (!in_array($category, $validCategories, true)) {
-            return [
-                'success' => false,
-                'message' => 'Invalid book category.'
-            ];
-        }
-
-        $sql = "
-            SELECT
-                b.isbn,
-                b.title,
-                b.category,
-                SUM(oi.quantity) AS total_copies_sold
-            FROM books b
-            JOIN order_items oi
-                ON b.isbn = oi.isbn
-            WHERE b.category = :category
-            GROUP BY
-                b.isbn,
-                b.title,
-                b.category
-            ORDER BY total_copies_sold DESC
-            LIMIT 3
-        ";
-
-        $stmt = $this->connection->prepare($sql);
-        $stmt->execute([':category' => $category]);
-
-        return [
-            'success' => true,
-            'data' => $stmt->fetchAll()
-        ];
+        return apiOk('OK', $books);
     }
 
-    // Report 4: Total number of replenishment orders for a specific book
+    // 6d. How many times a book was ordered from its publisher.
     public function getBookReplenishmentOrderCount($isbn)
     {
-        if (!$this->requireAdmin()) {
-            return [
-                'success' => false,
-                'message' => 'Access denied. Admin only.'
-            ];
+        if ($error = requireAdmin()) {
+            return $error;
         }
 
-        if (!is_string($isbn) || trim($isbn) === '') {
-            return [
-                'success' => false,
-                'message' => 'ISBN is required.'
-            ];
+        $isbn = trim((string) $isbn);
+
+        if ($isbn === '') {
+            return apiFail('ISBN is required.', 422);
         }
 
-        $sql = "
-            SELECT
-                isbn,
-                COUNT(*) AS total_replenishment_orders
-            FROM publisher_orders
-            WHERE isbn = :isbn
-            GROUP BY isbn
-        ";
+        $stmt = $this->db->prepare(
+            'SELECT b.isbn, b.title, COUNT(po.order_id) AS times_ordered
+             FROM book b
+             LEFT JOIN publisher_order po ON po.isbn = b.isbn
+             WHERE b.isbn = ?
+             GROUP BY b.isbn, b.title'
+        );
+        $stmt->execute([$isbn]);
+        $row = $stmt->fetch();
 
-        $stmt = $this->connection->prepare($sql);
-        $stmt->execute([':isbn' => trim($isbn)]);
+        if (!$row) {
+            return apiFail('Book not found.', 404);
+        }
 
-        $result = $stmt->fetch();
-
-        return [
-            'success' => true,
-            'data' => [
-                'isbn' => trim($isbn),
-                'total_replenishment_orders' =>
-                    $result ? $result['total_replenishment_orders'] : 0
-            ]
-        ];
+        return apiOk('OK', [
+            'isbn'          => $row['isbn'],
+            'title'         => $row['title'],
+            'times_ordered' => (int) $row['times_ordered']
+        ]);
     }
 }
 
