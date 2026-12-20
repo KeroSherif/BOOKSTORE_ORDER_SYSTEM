@@ -1,4 +1,3 @@
-
 <?php
 
 class User
@@ -10,191 +9,102 @@ class User
         $this->db = $db;
     }
 
-    // Find a user using their username
     public function findByUsername($username)
     {
-        $sql = "
-            SELECT *
-            FROM users
-            WHERE username = :username
-            LIMIT 1
-        ";
+        $stmt = $this->db->prepare('SELECT * FROM users WHERE username = ? LIMIT 1');
+        $stmt->execute([$username]);
 
-        $stmt = $this->db->prepare($sql);
-
-        $stmt->execute([
-            ':username' => $username
-        ]);
-
-        return $stmt->fetch(PDO::FETCH_ASSOC);
+        return $stmt->fetch();
     }
 
-    // Check whether username or email already exists
-    public function usernameOrEmailExists($username, $email)
+    public function usernameExists($username)
     {
-        $sql = "
-            SELECT user_id
-            FROM users
-            WHERE username = :username
-               OR email = :email
-            LIMIT 1
-        ";
-
-        $stmt = $this->db->prepare($sql);
-
-        $stmt->execute([
-            ':username' => $username,
-            ':email' => $email
-        ]);
+        $stmt = $this->db->prepare('SELECT 1 FROM users WHERE username = ? LIMIT 1');
+        $stmt->execute([$username]);
 
         return $stmt->fetch() !== false;
     }
 
-    // Create a new customer account
+    public function emailExists($email, $exceptUsername = null)
+    {
+        $sql = 'SELECT 1 FROM users WHERE email_address = ?';
+        $params = [$email];
+
+        if ($exceptUsername !== null) {
+            $sql .= ' AND username <> ?';
+            $params[] = $exceptUsername;
+        }
+
+        $stmt = $this->db->prepare($sql . ' LIMIT 1');
+        $stmt->execute($params);
+
+        return $stmt->fetch() !== false;
+    }
+
+    // Creates the customer account and its (empty) shopping cart together.
     public function createCustomer($data)
     {
-        $sql = "
-            INSERT INTO users
-            (
-                username,
-                password_hash,
-                first_name,
-                last_name,
-                email,
-                phone,
-                shipping_address,
-                role
-            )
-            VALUES
-            (
-                :username,
-                :password_hash,
-                :first_name,
-                :last_name,
-                :email,
-                :phone,
-                :shipping_address,
-                'customer'
-            )
-        ";
+        $this->db->beginTransaction();
 
-        $stmt = $this->db->prepare($sql);
+        try {
+            $stmt = $this->db->prepare(
+                "INSERT INTO users
+                    (username, password_hash, first_name, last_name,
+                     email_address, phone_number, shipping_address, role)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, 'customer')"
+            );
 
-        $stmt->execute([
-            ':username' => $data['username'],
-            ':password_hash' => password_hash(
-                $data['password'],
-                PASSWORD_DEFAULT
-            ),
-            ':first_name' => $data['first_name'],
-            ':last_name' => $data['last_name'],
-            ':email' => $data['email'],
-            ':phone' => $data['phone'],
-            ':shipping_address' => $data['shipping_address']
-        ]);
+            $stmt->execute([
+                $data['username'],
+                password_hash($data['password'], PASSWORD_DEFAULT),
+                $data['first_name'],
+                $data['last_name'],
+                $data['email_address'],
+                $data['phone_number'],
+                $data['shipping_address']
+            ]);
 
-        return $this->db->lastInsertId();
+            $stmt = $this->db->prepare('INSERT INTO shopping_cart (username) VALUES (?)');
+            $stmt->execute([$data['username']]);
+
+            $this->db->commit();
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+
+            throw $e;
+        }
     }
 
-    // Update customer profile information
-    public function updateProfile($userId, $data)
+    public function updateProfile($username, $data)
     {
-        $sql = "
-            UPDATE users
-            SET first_name = :first_name,
-                last_name = :last_name,
-                email = :email,
-                phone = :phone,
-                shipping_address = :shipping_address
-            WHERE user_id = :user_id
-              AND role = 'customer'
-        ";
-
-        $stmt = $this->db->prepare($sql);
-
-        return $stmt->execute([
-            ':first_name' => $data['first_name'],
-            ':last_name' => $data['last_name'],
-            ':email' => $data['email'],
-            ':phone' => $data['phone'],
-            ':shipping_address' => $data['shipping_address'],
-            ':user_id' => $userId
-        ]);
-    }
-
-    // Update customer password
-    public function updatePassword($userId, $newPassword)
-    {
-        $passwordHash = password_hash(
-            $newPassword,
-            PASSWORD_DEFAULT
+        $stmt = $this->db->prepare(
+            'UPDATE users
+             SET first_name = ?, last_name = ?, email_address = ?,
+                 phone_number = ?, shipping_address = ?
+             WHERE username = ?'
         );
 
-        $sql = "
-            UPDATE users
-            SET password_hash = :password_hash
-            WHERE user_id = :user_id
-              AND role = 'customer'
-        ";
+        return $stmt->execute([
+            $data['first_name'],
+            $data['last_name'],
+            $data['email_address'],
+            $data['phone_number'],
+            $data['shipping_address'],
+            $username
+        ]);
+    }
 
-        $stmt = $this->db->prepare($sql);
+    public function updatePassword($username, $newPassword)
+    {
+        $stmt = $this->db->prepare('UPDATE users SET password_hash = ? WHERE username = ?');
 
         return $stmt->execute([
-            ':password_hash' => $passwordHash,
-            ':user_id' => $userId
+            password_hash($newPassword, PASSWORD_DEFAULT),
+            $username
         ]);
-    }
-
-    // Find a user by their ID
-    public function findById($userId)
-    {
-        $sql = "
-            SELECT
-                user_id,
-                username,
-                password_hash,
-                first_name,
-                last_name,
-                email,
-                phone,
-                shipping_address,
-                role
-            FROM users
-            WHERE user_id = :user_id
-            LIMIT 1
-        ";
-
-        $stmt = $this->db->prepare($sql);
-
-        $stmt->execute([
-            ':user_id' => $userId
-        ]);
-
-        return $stmt->fetch(PDO::FETCH_ASSOC);
-    }
-
-    // Check whether an email belongs to another user
-    public function emailExistsForAnotherUser($email, $userId)
-    {
-        $sql = "
-            SELECT user_id
-            FROM users
-            WHERE email = :email
-              AND user_id != :user_id
-            LIMIT 1
-        ";
-
-        $stmt = $this->db->prepare($sql);
-
-        $stmt->execute([
-            ':email' => $email,
-            ':user_id' => $userId
-        ]);
-
-        return $stmt->fetch() !== false;
     }
 }
 
 ?>
-
-

@@ -9,18 +9,15 @@
         <link href="assets/style.css" rel="stylesheet" />
         <script defer="" src="assets/app.js"></script>
     </head>
-    <body>
+    <body data-page="books" data-role="customer">
         <div class="page">
             <header class="topbar">
-                <a class="logo" href="books.html">Raff</a>
-                <nav>
-                    <a aria-current="page" href="books.html">Books</a>
-                    <a href="orders.html">My orders</a>
-                    <a href="profile.html">Profile</a>
-                    <a href="login.html">Log out</a>
-                    <a class="cart-link" href="cart.html">Cart (3)</a>
-                </nav>
-            </header>
+<a class="logo" href="books.html">Raff</a>
+<nav>
+<a aria-current="page" href="books.html">Books</a><a href="orders.html">My orders</a><a href="profile.html">Profile</a><a data-logout href="login.html">Log out</a>
+<a class="cart-link" href="cart.html">Cart (0)</a>
+</nav>
+</header>
             <div class="finder">
                 <h1>What will you read tonight?</h1>
                 <form class="search" data-search="" role="search">
@@ -38,116 +35,9 @@
             </div>
             <main class="library">
                 <div class="shelves">
-                    <div class="shelf">
-                        <div class="spines">
-                            <a
-                                aria-current="true"
-                                class="spine science"
-                                data-book='{"isbn":"9780000000001","category":"Science","title":"Cosmos","authors":"Carl Sagan","price":"240 EGP","availability":"12 in stock","publisher":"Random House","year":1980,"stock":12}'
-                                href="#details"
-                                ><span>Cosmos</span></a
-                            >
-                            <a
-                                class="spine art"
-                                data-book='{"isbn":"9780000000002","category":"Art","title":"The Story of Art","authors":"E. H. Gombrich","price":"420 EGP","availability":"8 in stock","publisher":"Phaidon","year":1950,"stock":8}'
-                                href="#details"
-                                ><span>The Story of Art</span></a
-                            >
-                            <a
-                                class="spine history"
-                                data-book='{"isbn":"9780000000003","category":"History","title":"The Muqaddimah","authors":"Ibn Khaldun","price":"310 EGP","availability":"Only 3 left","publisher":"Princeton University Press","year":1967,"stock":3}'
-                                href="#details"
-                                ><span>The Muqaddimah</span></a
-                            >
-                            <a
-                                class="spine geography long"
-                                data-book='{"isbn":"9780000000004","category":"Geography","title":"Prisoners of Geography","authors":"Tim Marshall","price":"265 EGP","availability":"15 in stock","publisher":"Elliott &amp; Thompson","year":2015,"stock":15}'
-                                href="#details"
-                                ><span>Prisoners of Geography</span></a
-                            >
-                            <a
-                                class="spine religion long"
-                                data-book='{"isbn":"9780000000005","category":"Religion","title":"The World&apos;s Religions","authors":"Huston Smith","price":"230 EGP","availability":"6 in stock","publisher":"HarperOne","year":1991,"stock":6}'
-                                href="#details"
-                                ><span>The World's Religions</span></a
-                            >
-                            <a
-                                class="spine science long"
-                                data-book='{"isbn":"9780000000006","category":"Science","title":"On the Origin of Species","authors":"Charles Darwin","price":"190 EGP","availability":"20 in stock","publisher":"John Murray","year":1859,"stock":20}'
-                                href="#details"
-                                ><span>On the Origin of Species</span></a
-                            >
-                            <a
-                                class="spine art"
-                                data-book='{"isbn":"9780000000007","category":"Art","title":"Ways of Seeing","authors":"John Berger","price":"175 EGP","availability":"Only 2 left","publisher":"Penguin","year":1972,"stock":2}'
-                                href="#details"
-                                ><span>Ways of Seeing</span></a
-                            >
-                            <a
-                                class="spine history"
-                                data-book='{"isbn":"9780000000008","category":"History","title":"The Histories","authors":"Herodotus","price":"280 EGP","availability":"9 in stock","publisher":"Penguin","year":2003,"stock":9}'
-                                href="#details"
-                                ><span>The Histories</span></a
-                            >
-                        </div>
-                        <span class="board"></span>
-                    </div>
-                    <div class="shelf">
-                        <div class="spines">
-                            <a
-                                class="spine science long"
-                                data-book='{"isbn":"9780000000009","category":"Science","title":"A Brief History of Time","authors":"Stephen Hawking","price":"255 EGP","availability":"14 in stock","publisher":"Bantam Books","year":1988,"stock":14}'
-                                href="#details"
-                                ><span>A Brief History of Time</span></a
-                            >
-                            <a
-                                class="spine history long"
-                                data-book='{"isbn":"9780000000010","category":"History","title":"Guns, Germs, and Steel","authors":"Jared Diamond","price":"330 EGP","availability":"7 in stock","publisher":"W. W. Norton","year":1997,"stock":7}'
-                                href="#details"
-                                ><span>Guns, Germs, and Steel</span></a
-                            >
-                            <a
-                                class="spine religion"
-                                data-book='{"isbn":"9780000000011","category":"Religion","title":"A History of God","authors":"Karen Armstrong","price":"295 EGP","availability":"Out of stock","publisher":"Ballantine Books","year":1993,"stock":0}'
-                                href="#details"
-                                ><span>A History of God</span></a
-                            >
-                            <a
-                                class="spine art long"
-                                data-book='{"isbn":"9780000000012","category":"Art","title":"The Lives of the Artists","authors":"Giorgio Vasari","price":"260 EGP","availability":"5 in stock","publisher":"Oxford University Press","year":1991,"stock":5}'
-                                href="#details"
-                                ><span>The Lives of the Artists</span></a
-                            >
-                            <a
-                                class="spine science"
-                                data-book='{"isbn":"9780000000013","category":"Science","title":"The Grand Design","authors":"Stephen Hawking, Leonard Mlodinow","price":"270 EGP","availability":"8 in stock","publisher":"Bantam Books","year":2010,"stock":8}'
-                                href="#details"
-                                ><span>The Grand Design</span></a
-                            >
-                            <a
-                                class="spine science"
-                                data-book='{"isbn":"9780000000014","category":"Science","title":"The Selfish Gene","authors":"Richard Dawkins","price":"225 EGP","availability":"11 in stock","publisher":"Oxford University Press","year":1976,"stock":11}'
-                                href="#details"
-                                ><span>The Selfish Gene</span></a
-                            >
-                            <a
-                                class="spine geography long"
-                                data-book='{"isbn":"9780000000015","category":"Geography","title":"The Revenge of Geography","authors":"Robert D. Kaplan","price":"285 EGP","availability":"10 in stock","publisher":"Random House","year":2012,"stock":10}'
-                                href="#details"
-                                ><span>The Revenge of Geography</span></a
-                            >
-                            <a
-                                class="spine history"
-                                data-book='{"isbn":"9780000000016","category":"History","title":"SPQR","authors":"Mary Beard","price":"345 EGP","availability":"6 in stock","publisher":"Profile Books","year":2015,"stock":6}'
-                                href="#details"
-                                ><span>SPQR</span></a
-                            >
-                        </div>
-                        <span class="board"></span>
-                    </div>
                     <p class="empty" data-empty="" hidden="">No books match. Try another title or category.</p>
                 </div>
-                <section aria-live="polite" class="details" id="details">
+                <section aria-live="polite" class="details" id="details" hidden>
                     <p class="gold" data-field="category">Science</p>
                     <h2 data-field="title">Cosmos</h2>
                     <p class="muted" data-field="authors">Carl Sagan</p>
@@ -163,10 +53,11 @@
                         <dt>ISBN</dt>
                         <dd data-field="isbn">9780000000001</dd>
                     </dl>
-                    <form action="cart.html" data-buy="" data-demo="" method="post">
+                    <form data-buy="" method="post">
                         <button class="button">Add to cart</button>
                     </form>
-                    <p class="muted" data-sold-out="" hidden="">This book can't be ordered until new copies arrive.</p>
+                    <p data-feedback="" hidden=""></p>
+        <p class="muted" data-sold-out="" hidden="">This book can't be ordered until new copies arrive.</p>
                 </section>
             </main>
         </div>

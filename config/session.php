@@ -1,4 +1,3 @@
-
 <?php
 
 // Start the session only if it is not already active.

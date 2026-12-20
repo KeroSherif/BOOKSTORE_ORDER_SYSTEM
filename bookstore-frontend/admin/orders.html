@@ -9,27 +9,28 @@
         <link href="../assets/style.css" rel="stylesheet" />
         <script defer="" src="../assets/app.js"></script>
     </head>
-    <body>
+    <body data-page="adminOrders" data-role="admin">
         <div class="admin">
             <aside class="sidebar">
-                <p><span class="logo">Raff</span> Admin</p>
-                <nav>
-                    <a href="books.html">Books</a>
-                    <a href="add_book.html">Add a book</a>
-                    <a aria-current="page" href="orders.html">Publisher orders</a>
-                    <a href="reports.html">Reports</a>
-                    <a href="../login.html">Log out</a>
-                </nav>
-            </aside>
+<p><span class="logo">Raff</span> Admin</p>
+<nav>
+<a href="books.html">Books</a>
+<a href="add_book.html">Add a book</a>
+<a aria-current="page" href="orders.html">Publisher orders</a>
+<a href="reports.html">Reports</a>
+<a data-logout href="../login.html">Log out</a>
+</nav>
+</aside>
             <div class="admin-page">
                 <div>
                     <h1>Publisher orders</h1>
                     <p class="muted intro">
-                        An order for 20 copies is placed automatically when a book drops below its minimum stock. Confirm it when
+                        An order for 50 copies is placed automatically when a book drops below its minimum stock. Confirm it when
                         the books arrive to add them to stock.
                     </p>
                 </div>
-                <main class="table-box">
+                <p data-feedback="" hidden=""></p>
+        <main class="table-box">
                     <table class="wide-table">
                         <thead>
                             <tr>
@@ -42,80 +43,7 @@
                                 <th class="end">Status</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            <tr>
-                                <th scope="row">208</th>
-                                <td>The Muqaddimah</td>
-                                <td>9780000000003</td>
-                                <td>Princeton University Press</td>
-                                <td>20</td>
-                                <td>16 Dec 2026</td>
-                                <td class="end">
-                                    <form action="orders.html" data-demo="" method="post">
-                                        <button aria-label="Confirm order 208" class="button outline">Confirm</button>
-                                    </form>
-                                </td>
-                            </tr>
-                            <tr>
-                                <th scope="row">207</th>
-                                <td>Ways of Seeing</td>
-                                <td>9780000000007</td>
-                                <td>Penguin</td>
-                                <td>20</td>
-                                <td>15 Dec 2026</td>
-                                <td class="end">
-                                    <form action="orders.html" data-demo="" method="post">
-                                        <button aria-label="Confirm order 207" class="button outline">Confirm</button>
-                                    </form>
-                                </td>
-                            </tr>
-                            <tr>
-                                <th scope="row">206</th>
-                                <td>A History of God</td>
-                                <td>9780000000011</td>
-                                <td>Ballantine Books</td>
-                                <td>20</td>
-                                <td>11 Dec 2026</td>
-                                <td class="end">
-                                    <form action="orders.html" data-demo="" method="post">
-                                        <button aria-label="Confirm order 206" class="button outline">Confirm</button>
-                                    </form>
-                                </td>
-                            </tr>
-                            <tr>
-                                <th scope="row">205</th>
-                                <td>On the Origin of Species</td>
-                                <td>9780000000006</td>
-                                <td>John Murray</td>
-                                <td>20</td>
-                                <td>28 Nov 2026</td>
-                                <td class="end">
-                                    <span class="good">Confirmed</span>
-                                </td>
-                            </tr>
-                            <tr>
-                                <th scope="row">204</th>
-                                <td>The Story of Art</td>
-                                <td>9780000000002</td>
-                                <td>Phaidon</td>
-                                <td>20</td>
-                                <td>19 Nov 2026</td>
-                                <td class="end">
-                                    <span class="good">Confirmed</span>
-                                </td>
-                            </tr>
-                            <tr>
-                                <th scope="row">203</th>
-                                <td>The Muqaddimah</td>
-                                <td>9780000000003</td>
-                                <td>Princeton University Press</td>
-                                <td>20</td>
-                                <td>9 Oct 2026</td>
-                                <td class="end">
-                                    <span class="good">Confirmed</span>
-                                </td>
-                            </tr>
-                        </tbody>
+                        <tbody data-rows=""></tbody>
                     </table>
                 </main>
             </div>

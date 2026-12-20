@@ -1,545 +1,440 @@
-
 <?php
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../helpers/ApiHelper.php';
 require_once __DIR__ . '/../helpers/AuthHelper.php';
 
 class BookController
 {
+    const CATEGORIES = ['Science', 'Art', 'Religion', 'History', 'Geography'];
+
     private $db;
 
-    private $categories = [
-        'Science',
-        'Art',
-        'Religion',
-        'History',
-        'Geography'
-    ];
-
-    public function __construct()
+    public function __construct($db = null)
     {
-        $database = new Database();
-        $this->db = $database->getConnection();
+        $this->db = $db ?: (new Database())->getConnection();
     }
 
-    // Check if current user is Admin
-    private function requireAdmin()
+    // Authors can come as an array or as "name1, name2".
+    private function normalizeAuthors($authors)
     {
-        return isAdmin();
+        if (is_string($authors)) {
+            $authors = explode(',', $authors);
+        }
+
+        if (!is_array($authors)) {
+            return [];
+        }
+
+        $clean = [];
+
+        foreach ($authors as $author) {
+            $author = trim((string) $author);
+
+            if ($author !== '') {
+                $clean[$author] = $author;
+            }
+        }
+
+        return array_values($clean);
     }
 
-    // 1. Validate book data
+    // Returns a list of error messages (empty list = valid).
     public function validateBookData($data)
     {
         $errors = [];
 
-        // ISBN
         $isbn = trim($data['isbn'] ?? '');
 
-        if ($isbn === '') {
-            $errors[] = "ISBN is required.";
-        } elseif (strlen($isbn) > 20) {
-            $errors[] = "ISBN must not exceed 20 characters.";
+        if (!preg_match('/^[0-9]{10}([0-9]{3})?$/', $isbn)) {
+            $errors[] = 'ISBN must be 10 or 13 digits.';
         }
 
-        // Title
         $title = trim($data['title'] ?? '');
 
-        if ($title === '') {
-            $errors[] = "Book title is required.";
-        } elseif (strlen($title) > 200) {
-            $errors[] = "Book title must not exceed 200 characters.";
+        if ($title === '' || strlen($title) > 200) {
+            $errors[] = 'Book title is required (maximum 200 characters).';
         }
 
-        // Authors
-        if (
-            !isset($data['authors']) ||
-            !is_array($data['authors']) ||
-            count($data['authors']) === 0
-        ) {
-            $errors[] = "At least one author is required.";
-        } else {
-            foreach ($data['authors'] as $authorId) {
-                if (
-                    filter_var($authorId, FILTER_VALIDATE_INT) === false ||
-                    (int)$authorId <= 0
-                ) {
-                    $errors[] = "Invalid author ID.";
-                    break;
-                }
+        $authors = $this->normalizeAuthors($data['authors'] ?? []);
+
+        if (count($authors) === 0) {
+            $errors[] = 'At least one author is required.';
+        }
+
+        foreach ($authors as $author) {
+            if (strlen($author) > 100) {
+                $errors[] = 'An author name is too long (maximum 100 characters).';
+                break;
             }
         }
 
-        // Publisher
-        if (
-            !isset($data['publisher_id']) ||
-            filter_var($data['publisher_id'], FILTER_VALIDATE_INT) === false ||
-            (int)$data['publisher_id'] <= 0
-        ) {
-            $errors[] = "Valid publisher is required.";
+        if (filter_var($data['publisher_id'] ?? null, FILTER_VALIDATE_INT) === false
+            || (int) $data['publisher_id'] <= 0) {
+            $errors[] = 'A valid publisher is required.';
         }
 
-        // Publication year
-        if (
-            !isset($data['publication_year']) ||
-            filter_var($data['publication_year'], FILTER_VALIDATE_INT) === false ||
-            (int)$data['publication_year'] <= 0
-        ) {
-            $errors[] = "Invalid publication year.";
+        $year = filter_var($data['publication_year'] ?? null, FILTER_VALIDATE_INT);
+
+        if ($year === false || $year < 1400 || $year > 2100) {
+            $errors[] = 'Publication year must be between 1400 and 2100.';
         }
 
-        // Selling price
-        if (
-            !isset($data['selling_price']) ||
-            !is_numeric($data['selling_price']) ||
-            $data['selling_price'] < 0
-        ) {
-            $errors[] = "Invalid selling price.";
+        if (!is_numeric($data['selling_price'] ?? null) || (float) $data['selling_price'] <= 0) {
+            $errors[] = 'Selling price must be greater than 0.';
         }
 
-        // Category
-        if (
-            !isset($data['category']) ||
-            !in_array($data['category'], $this->categories, true)
-        ) {
-            $errors[] = "Invalid book category.";
+        if (!in_array($data['category'] ?? '', self::CATEGORIES, true)) {
+            $errors[] = 'Category must be one of: ' . implode(', ', self::CATEGORIES) . '.';
         }
 
-        // Stock quantity
-        if (
-            !isset($data['quantity_in_stock']) ||
-            filter_var($data['quantity_in_stock'], FILTER_VALIDATE_INT) === false ||
-            (int)$data['quantity_in_stock'] < 0
-        ) {
-            $errors[] = "Invalid stock quantity.";
+        if (filter_var($data['threshold'] ?? null, FILTER_VALIDATE_INT) === false
+            || (int) $data['threshold'] < 0) {
+            $errors[] = 'Threshold must be a whole number of 0 or more.';
         }
 
-        // Threshold
-        if (
-            !isset($data['threshold']) ||
-            filter_var($data['threshold'], FILTER_VALIDATE_INT) === false ||
-            (int)$data['threshold'] < 0
-        ) {
-            $errors[] = "Invalid stock threshold.";
+        if (filter_var($data['quantity_in_stock'] ?? null, FILTER_VALIDATE_INT) === false
+            || (int) $data['quantity_in_stock'] < 0) {
+            $errors[] = 'Quantity in stock must be a whole number of 0 or more.';
         }
 
         return $errors;
     }
 
-    // 2. Check if publisher exists
-    private function publisherExists($publisherId)
+    // Shared SELECT for every book query. $where uses ? placeholders.
+    private function selectBooks($where = '', $params = [])
     {
-        $sql = "SELECT publisher_id
-                FROM publishers
-                WHERE publisher_id = :publisher_id";
+        $sql = "SELECT b.isbn, b.title, b.publication_year, b.selling_price,
+                       b.category, b.quantity_in_stock, b.threshold,
+                       b.publisher_id, p.name AS publisher_name,
+                       GROUP_CONCAT(DISTINCT ba.author_name
+                                    ORDER BY ba.author_name SEPARATOR '||') AS authors
+                FROM book b
+                JOIN publisher p ON p.publisher_id = b.publisher_id
+                LEFT JOIN book_author ba ON ba.isbn = b.isbn
+                $where
+                GROUP BY b.isbn, p.name
+                ORDER BY b.title";
 
         $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
 
-        $stmt->execute([
-            ':publisher_id' => $publisherId
-        ]);
+        $books = [];
 
-        return $stmt->fetch() !== false;
+        foreach ($stmt->fetchAll() as $row) {
+            $books[] = [
+                'isbn'              => $row['isbn'],
+                'title'             => $row['title'],
+                'authors'           => $row['authors'] === null ? [] : explode('||', $row['authors']),
+                'publisher_id'      => (int) $row['publisher_id'],
+                'publisher_name'    => $row['publisher_name'],
+                'publication_year'  => (int) $row['publication_year'],
+                'selling_price'     => (float) $row['selling_price'],
+                'category'          => $row['category'],
+                'quantity_in_stock' => (int) $row['quantity_in_stock'],
+                'threshold'         => (int) $row['threshold'],
+                'availability'      => $row['quantity_in_stock'] > 0 ? 'Available' : 'Out of stock'
+            ];
+        }
+
+        return $books;
     }
 
-    // 3. Check if all authors exist
-    private function authorsExist($authors)
+    private function findBook($isbn)
     {
-        $authors = array_unique(array_map('intval', $authors));
+        $books = $this->selectBooks('WHERE b.isbn = ?', [$isbn]);
 
-        $placeholders = implode(',', array_fill(0, count($authors), '?'));
-
-        $sql = "SELECT COUNT(*)
-                FROM authors
-                WHERE author_id IN ($placeholders)";
-
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute($authors);
-
-        return (int)$stmt->fetchColumn() === count($authors);
+        return $books[0] ?? null;
     }
 
-    // 4. Add a new book (Admin only)
+    // 1. Add a new book (admin only).
     public function addBook($data)
     {
-        if (!$this->requireAdmin()) {
-            return [
-                'success' => false,
-                'errors' => ['Access denied. Admin only.']
-            ];
+        if ($error = requireAdmin()) {
+            return $error;
         }
 
         $errors = $this->validateBookData($data);
 
-        if (!empty($errors)) {
-            return [
-                'success' => false,
-                'errors' => $errors
-            ];
+        if ($errors) {
+            return apiFail('Invalid book data.', 422, $errors);
         }
 
-        // Remove duplicate author IDs
-        $authors = array_unique(array_map('intval', $data['authors']));
+        $isbn = trim($data['isbn']);
 
-        // Check publisher
-        if (!$this->publisherExists($data['publisher_id'])) {
-            return [
-                'success' => false,
-                'errors' => ['Publisher does not exist.']
-            ];
-        }
-
-        // Check authors
-        if (!$this->authorsExist($authors)) {
-            return [
-                'success' => false,
-                'errors' => ['One or more authors do not exist.']
-            ];
+        if ($this->findBook($isbn)) {
+            return apiFail('A book with this ISBN already exists.', 409);
         }
 
         try {
             $this->db->beginTransaction();
 
-            // Insert book
-            $sql = "INSERT INTO books
-                    (
-                        isbn,
-                        title,
-                        publisher_id,
-                        publication_year,
-                        selling_price,
-                        category,
-                        quantity_in_stock,
-                        threshold
-                    )
-                    VALUES
-                    (
-                        :isbn,
-                        :title,
-                        :publisher_id,
-                        :publication_year,
-                        :selling_price,
-                        :category,
-                        :quantity_in_stock,
-                        :threshold
-                    )";
-
-            $stmt = $this->db->prepare($sql);
+            $stmt = $this->db->prepare(
+                'INSERT INTO book
+                    (isbn, title, publication_year, selling_price, category,
+                     quantity_in_stock, threshold, publisher_id)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            );
 
             $stmt->execute([
-                ':isbn' => trim($data['isbn']),
-                ':title' => trim($data['title']),
-                ':publisher_id' => $data['publisher_id'],
-                ':publication_year' => $data['publication_year'],
-                ':selling_price' => $data['selling_price'],
-                ':category' => $data['category'],
-                ':quantity_in_stock' => $data['quantity_in_stock'],
-                ':threshold' => $data['threshold']
+                $isbn,
+                trim($data['title']),
+                (int) $data['publication_year'],
+                $data['selling_price'],
+                $data['category'],
+                (int) $data['quantity_in_stock'],
+                (int) $data['threshold'],
+                (int) $data['publisher_id']
             ]);
 
-            // Connect book with its authors
-            $sql = "INSERT INTO book_authors (isbn, author_id)
-                    VALUES (:isbn, :author_id)";
-
-            $stmt = $this->db->prepare($sql);
-
-            foreach ($authors as $authorId) {
-                $stmt->execute([
-                    ':isbn' => trim($data['isbn']),
-                    ':author_id' => $authorId
-                ]);
-            }
+            $this->saveAuthors($isbn, $this->normalizeAuthors($data['authors']));
 
             $this->db->commit();
-
-            return [
-                'success' => true,
-                'message' => 'Book added successfully.'
-            ];
-
         } catch (PDOException $e) {
-
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
             }
 
-            error_log("Add book failed: " . $e->getMessage());
+            return apiFail(dbErrorMessage($e, 'Could not add the book.'), 409);
+        }
 
-            return [
-                'success' => false,
-                'errors' => [
-                    'Could not add the book. Check that the ISBN is not already used.'
-                ]
-            ];
+        return apiOk('Book added successfully.', $this->findBook($isbn), 201);
+    }
+
+    private function saveAuthors($isbn, $authors)
+    {
+        $stmt = $this->db->prepare('INSERT INTO book_author (isbn, author_name) VALUES (?, ?)');
+
+        foreach ($authors as $author) {
+            $stmt->execute([$isbn, $author]);
         }
     }
 
-    // 5. Update an existing book (Admin only)
+    // 2. Modify an existing book (admin only). Only the fields sent are changed.
     public function updateBook($isbn, $data)
     {
-        if (!$this->requireAdmin()) {
-            return [
-                'success' => false,
-                'errors' => ['Access denied. Admin only.']
-            ];
+        if ($error = requireAdmin()) {
+            return $error;
         }
 
-        // ISBN is the primary key and will not be changed
-        $data['isbn'] = $isbn;
+        $book = $this->findBook($isbn);
 
-        $errors = $this->validateBookData($data);
-
-        if (!empty($errors)) {
-            return [
-                'success' => false,
-                'errors' => $errors
-            ];
+        if (!$book) {
+            return apiFail('Book not found.', 404);
         }
 
-        $authors = array_unique(array_map('intval', $data['authors']));
+        $merged = array_merge($book, $data);
+        $merged['isbn'] = $isbn;
 
-        if (!$this->publisherExists($data['publisher_id'])) {
-            return [
-                'success' => false,
-                'errors' => ['Publisher does not exist.']
-            ];
-        }
+        $errors = $this->validateBookData($merged);
 
-        if (!$this->authorsExist($authors)) {
-            return [
-                'success' => false,
-                'errors' => ['One or more authors do not exist.']
-            ];
+        if ($errors) {
+            return apiFail('Invalid book data.', 422, $errors);
         }
 
         try {
             $this->db->beginTransaction();
 
-            // Check whether the book exists BEFORE updating
-            $checkSql = "SELECT isbn FROM books WHERE isbn = :isbn";
-            $checkStmt = $this->db->prepare($checkSql);
-            $checkStmt->execute([':isbn' => $isbn]);
-
-            if ($checkStmt->fetch() === false) {
-                $this->db->rollBack();
-
-                return [
-                    'success' => false,
-                    'errors' => ['Book not found.']
-                ];
-            }
-
-            // Update book information
-            $sql = "UPDATE books
-                    SET
-                        title = :title,
-                        publisher_id = :publisher_id,
-                        publication_year = :publication_year,
-                        selling_price = :selling_price,
-                        category = :category,
-                        quantity_in_stock = :quantity_in_stock,
-                        threshold = :threshold
-                    WHERE isbn = :isbn";
-
-            $stmt = $this->db->prepare($sql);
+            $stmt = $this->db->prepare(
+                'UPDATE book
+                 SET title = ?, publication_year = ?, selling_price = ?, category = ?,
+                     quantity_in_stock = ?, threshold = ?, publisher_id = ?
+                 WHERE isbn = ?'
+            );
 
             $stmt->execute([
-                ':title' => trim($data['title']),
-                ':publisher_id' => $data['publisher_id'],
-                ':publication_year' => $data['publication_year'],
-                ':selling_price' => $data['selling_price'],
-                ':category' => $data['category'],
-                ':quantity_in_stock' => $data['quantity_in_stock'],
-                ':threshold' => $data['threshold'],
-                ':isbn' => $isbn
+                trim($merged['title']),
+                (int) $merged['publication_year'],
+                $merged['selling_price'],
+                $merged['category'],
+                (int) $merged['quantity_in_stock'],
+                (int) $merged['threshold'],
+                (int) $merged['publisher_id'],
+                $isbn
             ]);
 
-            // Remove old author relationships
-            $sql = "DELETE FROM book_authors WHERE isbn = :isbn";
+            if (array_key_exists('authors', $data)) {
+                $stmt = $this->db->prepare('DELETE FROM book_author WHERE isbn = ?');
+                $stmt->execute([$isbn]);
 
-            $stmt = $this->db->prepare($sql);
-            $stmt->execute([':isbn' => $isbn]);
-
-            // Insert updated author relationships
-            $sql = "INSERT INTO book_authors (isbn, author_id)
-                    VALUES (:isbn, :author_id)";
-
-            $stmt = $this->db->prepare($sql);
-
-            foreach ($authors as $authorId) {
-                $stmt->execute([
-                    ':isbn' => $isbn,
-                    ':author_id' => $authorId
-                ]);
+                $this->saveAuthors($isbn, $this->normalizeAuthors($merged['authors']));
             }
 
             $this->db->commit();
-
-            return [
-                'success' => true,
-                'message' => 'Book updated successfully.'
-            ];
-
         } catch (PDOException $e) {
-
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
             }
 
-            error_log("Update book failed: " . $e->getMessage());
-
-            return [
-                'success' => false,
-                'errors' => ['Could not update the book.']
-            ];
+            // A negative stock is rejected by the database trigger.
+            return apiFail(dbErrorMessage($e, 'Could not update the book.'), 409);
         }
+
+        return apiOk('Book updated successfully.', $this->findBook($isbn));
     }
 
-    // 6. Get one book by ISBN
+    // 2b/2c. Record that copies were sold: stock goes down, never below 0.
+    // The triggers block a negative stock and place the reorder when needed.
+    public function sellCopies($isbn, $copies)
+    {
+        if ($error = requireAdmin()) {
+            return $error;
+        }
+
+        if (filter_var($copies, FILTER_VALIDATE_INT) === false || (int) $copies <= 0) {
+            return apiFail('Number of copies must be a whole number greater than 0.', 422);
+        }
+
+        $book = $this->findBook($isbn);
+
+        if (!$book) {
+            return apiFail('Book not found.', 404);
+        }
+
+        $pendingBefore = $this->countPendingOrders($isbn);
+
+        try {
+            $stmt = $this->db->prepare(
+                'UPDATE book SET quantity_in_stock = quantity_in_stock - ? WHERE isbn = ?'
+            );
+            $stmt->execute([(int) $copies, $isbn]);
+        } catch (PDOException $e) {
+            return apiFail(dbErrorMessage($e, 'Could not update the stock.'), 409);
+        }
+
+        $updated = $this->findBook($isbn);
+        $reorder = $this->countPendingOrders($isbn) > $pendingBefore;
+
+        return apiOk(
+            $reorder
+                ? 'Stock updated. The book fell below its threshold, so a publisher order was placed automatically.'
+                : 'Stock updated.',
+            ['book' => $updated, 'reorder_placed' => $reorder]
+        );
+    }
+
+    private function countPendingOrders($isbn)
+    {
+        $stmt = $this->db->prepare(
+            "SELECT COUNT(*) FROM publisher_order WHERE isbn = ? AND status = 'Pending'"
+        );
+        $stmt->execute([$isbn]);
+
+        return (int) $stmt->fetchColumn();
+    }
+
     public function getBookByISBN($isbn)
     {
-        $sql = "SELECT
-                    b.isbn,
-                    b.title,
-                    b.publisher_id,
-                    p.publisher_name,
-                    b.publication_year,
-                    b.selling_price,
-                    b.category,
-                    b.quantity_in_stock,
-                    b.threshold,
-                    GROUP_CONCAT(
-                        DISTINCT a.author_name
-                        ORDER BY a.author_name
-                        SEPARATOR ', '
-                    ) AS authors
-                FROM books b
-                JOIN publishers p
-                    ON b.publisher_id = p.publisher_id
-                LEFT JOIN book_authors ba
-                    ON b.isbn = ba.isbn
-                LEFT JOIN authors a
-                    ON ba.author_id = a.author_id
-                WHERE b.isbn = :isbn
-                GROUP BY b.isbn";
+        if ($error = requireLogin()) {
+            return $error;
+        }
 
-        $stmt = $this->db->prepare($sql);
+        $book = $this->findBook($isbn);
 
-        $stmt->execute([
-            ':isbn' => $isbn
-        ]);
-
-        return $stmt->fetch();
+        return $book ? apiOk('OK', $book) : apiFail('Book not found.', 404);
     }
 
-    // 7. Get all books
     public function getAllBooks()
     {
-        $sql = "SELECT
-                    b.isbn,
-                    b.title,
-                    b.publisher_id,
-                    p.publisher_name,
-                    b.publication_year,
-                    b.selling_price,
-                    b.category,
-                    b.quantity_in_stock,
-                    b.threshold,
-                    GROUP_CONCAT(
-                        DISTINCT a.author_name
-                        ORDER BY a.author_name
-                        SEPARATOR ', '
-                    ) AS authors
-                FROM books b
-                JOIN publishers p
-                    ON b.publisher_id = p.publisher_id
-                LEFT JOIN book_authors ba
-                    ON b.isbn = ba.isbn
-                LEFT JOIN authors a
-                    ON ba.author_id = a.author_id
-                GROUP BY b.isbn
-                ORDER BY b.title";
-
-        $stmt = $this->db->query($sql);
-
-        return $stmt->fetchAll();
+        return $this->searchBooks([]);
     }
 
-    // 8. Search books
-    public function searchBooks($keyword)
+    // 5. Search. Filters: isbn, title, category, author, publisher (all optional,
+    // combined with AND) and q (one keyword matched against all of them with OR).
+    public function searchBooks($filters)
     {
-        $keyword = trim($keyword);
-        $searchValue = '%' . $keyword . '%';
+        if ($error = requireLogin()) {
+            return $error;
+        }
 
-        $sql = "SELECT
-                    b.isbn,
-                    b.title,
-                    b.publisher_id,
-                    p.publisher_name,
-                    b.publication_year,
-                    b.selling_price,
-                    b.category,
-                    b.quantity_in_stock,
-                    b.threshold,
-                    GROUP_CONCAT(
-                        DISTINCT a.author_name
-                        ORDER BY a.author_name
-                        SEPARATOR ', '
-                    ) AS authors
-                FROM books b
-                JOIN publishers p
-                    ON b.publisher_id = p.publisher_id
-                LEFT JOIN book_authors ba
-                    ON b.isbn = ba.isbn
-                LEFT JOIN authors a
-                    ON ba.author_id = a.author_id
-                WHERE
-                    b.isbn LIKE :isbn
-                    OR b.title LIKE :title
-                    OR b.category LIKE :category
-                    OR a.author_name LIKE :author
-                    OR p.publisher_name LIKE :publisher
-                GROUP BY b.isbn
-                ORDER BY b.title";
+        $where = [];
+        $params = [];
 
-        $stmt = $this->db->prepare($sql);
+        $isbn = trim($filters['isbn'] ?? '');
+        $title = trim($filters['title'] ?? '');
+        $category = trim($filters['category'] ?? '');
+        $author = trim($filters['author'] ?? '');
+        $publisher = trim($filters['publisher'] ?? '');
+        $q = trim($filters['q'] ?? '');
 
-        $stmt->execute([
-            ':isbn' => $searchValue,
-            ':title' => $searchValue,
-            ':category' => $searchValue,
-            ':author' => $searchValue,
-            ':publisher' => $searchValue
-        ]);
+        if ($isbn !== '') {
+            $where[] = 'b.isbn LIKE ?';
+            $params[] = likeValue($isbn);
+        }
 
-        return $stmt->fetchAll();
+        if ($title !== '') {
+            $where[] = 'b.title LIKE ?';
+            $params[] = likeValue($title);
+        }
+
+        if ($category !== '') {
+            if (!in_array($category, self::CATEGORIES, true)) {
+                return apiFail('Unknown category.', 422);
+            }
+
+            $where[] = 'b.category = ?';
+            $params[] = $category;
+        }
+
+        if ($author !== '') {
+            $where[] = 'EXISTS (SELECT 1 FROM book_author x WHERE x.isbn = b.isbn AND x.author_name LIKE ?)';
+            $params[] = likeValue($author);
+        }
+
+        if ($publisher !== '') {
+            $where[] = 'p.name LIKE ?';
+            $params[] = likeValue($publisher);
+        }
+
+        if ($q !== '') {
+            $like = likeValue($q);
+
+            $where[] = '(b.isbn LIKE ? OR b.title LIKE ? OR b.category LIKE ? OR p.name LIKE ?
+                         OR EXISTS (SELECT 1 FROM book_author y WHERE y.isbn = b.isbn AND y.author_name LIKE ?))';
+
+            array_push($params, $like, $like, $like, $like, $like);
+        }
+
+        $clause = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+
+        return apiOk('OK', $this->selectBooks($clause, $params));
     }
 
-    // 9. Get all publishers
+    // Publishers with their phone numbers (for the add / edit book forms).
     public function getAllPublishers()
     {
-        $sql = "SELECT publisher_id, publisher_name
-                FROM publishers
-                ORDER BY publisher_name";
+        if ($error = requireLogin()) {
+            return $error;
+        }
 
-        $stmt = $this->db->query($sql);
+        $stmt = $this->db->query(
+            "SELECT p.publisher_id, p.name, p.address,
+                    GROUP_CONCAT(pp.phone ORDER BY pp.phone SEPARATOR '||') AS phones
+             FROM publisher p
+             LEFT JOIN publisher_phone pp ON pp.publisher_id = p.publisher_id
+             GROUP BY p.publisher_id, p.name, p.address
+             ORDER BY p.name"
+        );
 
-        return $stmt->fetchAll();
+        $publishers = [];
+
+        foreach ($stmt->fetchAll() as $row) {
+            $publishers[] = [
+                'publisher_id' => (int) $row['publisher_id'],
+                'name'         => $row['name'],
+                'address'      => $row['address'],
+                'phones'       => $row['phones'] === null ? [] : explode('||', $row['phones'])
+            ];
+        }
+
+        return apiOk('OK', $publishers);
     }
 
-    // 10. Get all authors
-    public function getAllAuthors()
+    public function getCategories()
     {
-        $sql = "SELECT author_id, author_name
-                FROM authors
-                ORDER BY author_name";
-
-        $stmt = $this->db->query($sql);
-
-        return $stmt->fetchAll();
+        return apiOk('OK', self::CATEGORIES);
     }
 }
 
 ?>
-

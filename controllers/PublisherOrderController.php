@@ -1,155 +1,120 @@
-
-
 <?php
 
-require_once __DIR__ . '/../config/session.php';
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../helpers/ApiHelper.php';
 require_once __DIR__ . '/../helpers/AuthHelper.php';
 
+// Replenishment orders placed with publishers. They are created automatically
+// by the database trigger when a book falls below its threshold.
 class PublisherOrderController
 {
-    private $connection;
+    private $db;
 
-    public function __construct()
+    public function __construct($db = null)
     {
-        $database = new Database();
-        $this->connection = $database->getConnection();
+        $this->db = $db ?: (new Database())->getConnection();
     }
 
-    // Check if current user is Admin
-    private function requireAdmin()
+    private function listOrders($status = null)
     {
-        return isAdmin();
-    }
+        $sql = 'SELECT po.order_id, po.order_date, po.quantity, po.status, po.isbn,
+                       b.title, b.quantity_in_stock, b.threshold, p.name AS publisher_name
+                FROM publisher_order po
+                JOIN book b ON b.isbn = po.isbn
+                JOIN publisher p ON p.publisher_id = b.publisher_id';
+        $params = [];
 
-    // Get all publisher orders (Admin only)
-    public function getAllOrders()
-    {
-        if (!$this->requireAdmin()) {
-            return [
-                'success' => false,
-                'message' => 'Access denied. Admin only.'
+        if ($status !== null) {
+            $sql .= ' WHERE po.status = ?';
+            $params[] = $status;
+        }
+
+        $stmt = $this->db->prepare($sql . ' ORDER BY po.order_date DESC, po.order_id DESC');
+        $stmt->execute($params);
+
+        $orders = [];
+
+        foreach ($stmt->fetchAll() as $row) {
+            $orders[] = [
+                'order_id'          => (int) $row['order_id'],
+                'order_date'        => $row['order_date'],
+                'quantity'          => (int) $row['quantity'],
+                'status'            => $row['status'],
+                'isbn'              => $row['isbn'],
+                'title'             => $row['title'],
+                'publisher_name'    => $row['publisher_name'],
+                'quantity_in_stock' => (int) $row['quantity_in_stock'],
+                'threshold'         => (int) $row['threshold']
             ];
         }
 
-        $sql = "
-            SELECT
-                po.publisher_order_id,
-                po.isbn,
-                b.title,
-                po.publisher_id,
-                p.publisher_name,
-                po.quantity_ordered,
-                po.order_date,
-                po.status
-            FROM publisher_orders po
-            JOIN books b ON po.isbn = b.isbn
-            JOIN publishers p ON po.publisher_id = p.publisher_id
-            ORDER BY po.order_date DESC
-        ";
-
-        $stmt = $this->connection->prepare($sql);
-        $stmt->execute();
-
-        return [
-            'success' => true,
-            'data' => $stmt->fetchAll()
-        ];
+        return $orders;
     }
 
-    // Get pending publisher orders (Admin only)
+    public function getAllOrders($status = null)
+    {
+        if ($error = requireAdmin()) {
+            return $error;
+        }
+
+        if ($status !== null && $status !== '' && !in_array($status, ['Pending', 'Confirmed'], true)) {
+            return apiFail('Status must be Pending or Confirmed.', 422);
+        }
+
+        return apiOk('OK', $this->listOrders($status === '' ? null : $status));
+    }
+
+    // Report 6e: replenishment orders that were not confirmed yet.
     public function getPendingOrders()
     {
-        if (!$this->requireAdmin()) {
-            return [
-                'success' => false,
-                'message' => 'Access denied. Admin only.'
-            ];
+        if ($error = requireAdmin()) {
+            return $error;
         }
 
-        $sql = "
-            SELECT
-                po.publisher_order_id,
-                po.isbn,
-                b.title,
-                po.publisher_id,
-                p.publisher_name,
-                po.quantity_ordered,
-                po.order_date,
-                po.status
-            FROM publisher_orders po
-            JOIN books b ON po.isbn = b.isbn
-            JOIN publishers p ON po.publisher_id = p.publisher_id
-            WHERE po.status = 'Pending'
-            ORDER BY po.order_date ASC
-        ";
-
-        $stmt = $this->connection->prepare($sql);
-        $stmt->execute();
-
-        return [
-            'success' => true,
-            'data' => $stmt->fetchAll()
-        ];
+        return apiOk('OK', $this->listOrders('Pending'));
     }
 
-    // Confirm a pending publisher order (Admin only)
+    // 4. Confirm an order when the publisher's copies arrive. The trigger
+    // adds the ordered quantity to the book's stock.
     public function confirmOrder($orderId)
     {
-        if (!$this->requireAdmin()) {
-            return [
-                'success' => false,
-                'message' => 'Access denied. Admin only.'
-            ];
+        if ($error = requireAdmin()) {
+            return $error;
         }
 
-        if (
-            filter_var($orderId, FILTER_VALIDATE_INT) === false ||
-            $orderId <= 0
-        ) {
-            return [
-                'success' => false,
-                'message' => 'Invalid publisher order ID.'
-            ];
+        if (filter_var($orderId, FILTER_VALIDATE_INT) === false || (int) $orderId <= 0) {
+            return apiFail('A valid order ID is required.', 422);
+        }
+
+        $stmt = $this->db->prepare('SELECT status, isbn, quantity FROM publisher_order WHERE order_id = ?');
+        $stmt->execute([(int) $orderId]);
+        $order = $stmt->fetch();
+
+        if (!$order) {
+            return apiFail('Order not found.', 404);
+        }
+
+        if ($order['status'] !== 'Pending') {
+            return apiFail('This order is already confirmed.', 409);
         }
 
         try {
-            $sql = "
-                UPDATE publisher_orders
-                SET status = 'Confirmed'
-                WHERE publisher_order_id = :order_id
-                AND status = 'Pending'
-            ";
-
-            $stmt = $this->connection->prepare($sql);
-
-            $stmt->execute([
-                ':order_id' => $orderId
-            ]);
-
-            if ($stmt->rowCount() === 1) {
-                return [
-                    'success' => true,
-                    'message' => 'Publisher order confirmed successfully.'
-                ];
-            }
-
-            return [
-                'success' => false,
-                'message' => 'Order not found or already confirmed.'
-            ];
-
+            $stmt = $this->db->prepare("UPDATE publisher_order SET status = 'Confirmed' WHERE order_id = ?");
+            $stmt->execute([(int) $orderId]);
         } catch (PDOException $e) {
-
-            error_log(
-                'Confirm publisher order failed: ' . $e->getMessage()
-            );
-
-            return [
-                'success' => false,
-                'message' => 'Could not confirm publisher order.'
-            ];
+            return apiFail(dbErrorMessage($e, 'Could not confirm the order.'), 409);
         }
+
+        $stmt = $this->db->prepare('SELECT quantity_in_stock FROM book WHERE isbn = ?');
+        $stmt->execute([$order['isbn']]);
+
+        return apiOk('Order confirmed. ' . $order['quantity'] . ' copies were added to the stock.', [
+            'order_id'  => (int) $orderId,
+            'isbn'      => $order['isbn'],
+            'new_stock' => (int) $stmt->fetchColumn()
+        ]);
     }
 }
+
 ?>

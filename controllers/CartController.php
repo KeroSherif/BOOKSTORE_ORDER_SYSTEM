@@ -1,233 +1,187 @@
-
-
 <?php
 
-require_once __DIR__ . '/../config/session.php';
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../helpers/ApiHelper.php';
 require_once __DIR__ . '/../helpers/AuthHelper.php';
 
 class CartController
 {
-    private $connection;
+    private $db;
 
-    public function __construct()
+    public function __construct($db = null)
     {
-        $database = new Database();
-        $this->connection = $database->getConnection();
-
-        if (!isset($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
-            $_SESSION['cart'] = [];
-        }
+        $this->db = $db ?: (new Database())->getConnection();
     }
 
-    // Add a book to the shopping cart
+    // Every customer has one cart (created at sign up). Create it if missing.
+    private function cartId()
+    {
+        $stmt = $this->db->prepare('SELECT cart_id FROM shopping_cart WHERE username = ?');
+        $stmt->execute([currentUsername()]);
+        $id = $stmt->fetchColumn();
+
+        if ($id === false) {
+            $stmt = $this->db->prepare('INSERT INTO shopping_cart (username) VALUES (?)');
+            $stmt->execute([currentUsername()]);
+            $id = $this->db->lastInsertId();
+        }
+
+        return (int) $id;
+    }
+
+    private function bookStock($isbn)
+    {
+        $stmt = $this->db->prepare('SELECT title, quantity_in_stock FROM book WHERE isbn = ?');
+        $stmt->execute([$isbn]);
+
+        return $stmt->fetch();
+    }
+
+    // Add a book to the cart (adds to the quantity if it is already there).
     public function addToCart($isbn, $quantity)
     {
-        // Only customers can use the cart
-        if (!isCustomer()) {
-            return [
-                'success' => false,
-                'message' => 'Only customers can use the shopping cart.'
-            ];
+        if ($error = requireCustomer()) {
+            return $error;
         }
 
-        // Validate ISBN and quantity
-        if (
-            !is_string($isbn) ||
-            trim($isbn) === '' ||
-            filter_var($quantity, FILTER_VALIDATE_INT) === false ||
-            $quantity <= 0
-        ) {
-            return [
-                'success' => false,
-                'message' => 'Invalid ISBN or quantity.'
-            ];
+        if (filter_var($quantity, FILTER_VALIDATE_INT) === false || (int) $quantity <= 0) {
+            return apiFail('Quantity must be a whole number greater than 0.', 422);
         }
 
-        $isbn = trim($isbn);
         $quantity = (int) $quantity;
-
-        // Check that the book exists and get its stock
-        $sql = "
-            SELECT quantity_in_stock
-            FROM books
-            WHERE isbn = :isbn
-        ";
-
-        $stmt = $this->connection->prepare($sql);
-        $stmt->execute([':isbn' => $isbn]);
-
-        $book = $stmt->fetch();
+        $book = $this->bookStock($isbn);
 
         if (!$book) {
-            return [
-                'success' => false,
-                'message' => 'Book not found.'
-            ];
+            return apiFail('Book not found.', 404);
         }
 
-        // Get current quantity in cart
-        $currentQuantity = $_SESSION['cart'][$isbn] ?? 0;
+        $cartId = $this->cartId();
 
-        $newQuantity = $currentQuantity + $quantity;
+        $stmt = $this->db->prepare('SELECT quantity FROM cart_item WHERE cart_id = ? AND isbn = ?');
+        $stmt->execute([$cartId, $isbn]);
+        $existing = (int) $stmt->fetchColumn();
 
-        // Check available stock
-        if ($newQuantity > $book['quantity_in_stock']) {
-            return [
-                'success' => false,
-                'message' => 'Requested quantity exceeds available stock.'
-            ];
+        if ($existing + $quantity > (int) $book['quantity_in_stock']) {
+            return apiFail(
+                'Only ' . $book['quantity_in_stock'] . ' copies of "' . $book['title'] . '" are in stock.',
+                409
+            );
         }
 
-        // Update cart
-        $_SESSION['cart'][$isbn] = $newQuantity;
+        if ($existing > 0) {
+            $stmt = $this->db->prepare('UPDATE cart_item SET quantity = ? WHERE cart_id = ? AND isbn = ?');
+            $stmt->execute([$existing + $quantity, $cartId, $isbn]);
+        } else {
+            $stmt = $this->db->prepare('INSERT INTO cart_item (cart_id, isbn, quantity) VALUES (?, ?, ?)');
+            $stmt->execute([$cartId, $isbn, $quantity]);
+        }
 
-        return [
-            'success' => true,
-            'message' => 'Book added to cart successfully.'
-        ];
+        return apiOk('Book added to your cart.');
     }
 
-    // Get all cart items with their prices
+    // Change the quantity of a book already in the cart (0 removes it).
+    public function updateQuantity($isbn, $quantity)
+    {
+        if ($error = requireCustomer()) {
+            return $error;
+        }
+
+        if (filter_var($quantity, FILTER_VALIDATE_INT) === false || (int) $quantity < 0) {
+            return apiFail('Quantity must be a whole number of 0 or more.', 422);
+        }
+
+        if ((int) $quantity === 0) {
+            return $this->removeFromCart($isbn);
+        }
+
+        $book = $this->bookStock($isbn);
+
+        if (!$book) {
+            return apiFail('Book not found.', 404);
+        }
+
+        if ((int) $quantity > (int) $book['quantity_in_stock']) {
+            return apiFail(
+                'Only ' . $book['quantity_in_stock'] . ' copies of "' . $book['title'] . '" are in stock.',
+                409
+            );
+        }
+
+        $stmt = $this->db->prepare('UPDATE cart_item SET quantity = ? WHERE cart_id = ? AND isbn = ?');
+        $stmt->execute([(int) $quantity, $this->cartId(), $isbn]);
+
+        return apiOk('Cart updated.');
+    }
+
+    // View the items with individual and total prices.
     public function getCartItems()
     {
-        if (!isCustomer()) {
-            return [
-                'success' => false,
-                'message' => 'Only customers can view the shopping cart.'
-            ];
+        if ($error = requireCustomer()) {
+            return $error;
         }
 
-        $cart = $_SESSION['cart'];
-
-        // Return empty cart if no items exist
-        if (empty($cart)) {
-            return [
-                'success' => true,
-                'data' => [
-                    'items' => [],
-                    'total_price' => 0
-                ]
-            ];
-        }
-
-        $placeholders = [];
-        $params = [];
-
-        // Prepare ISBN placeholders
-        foreach ($cart as $isbn => $quantity) {
-            $placeholders[] = '?';
-            $params[] = (string) $isbn;
-        }
-
-        $sql = "
-            SELECT
-                isbn,
-                title,
-                selling_price,
-                quantity_in_stock
-            FROM books
-            WHERE isbn IN (" . implode(',', $placeholders) . ")
-        ";
-
-        $stmt = $this->connection->prepare($sql);
-        $stmt->execute($params);
-
-        $books = $stmt->fetchAll();
+        $stmt = $this->db->prepare(
+            'SELECT b.isbn, b.title, b.category, ci.quantity, b.selling_price, b.quantity_in_stock
+             FROM cart_item ci
+             JOIN book b ON b.isbn = ci.isbn
+             WHERE ci.cart_id = ?
+             ORDER BY b.title'
+        );
+        $stmt->execute([$this->cartId()]);
 
         $items = [];
-        $totalPrice = 0;
+        $total = 0;
 
-        foreach ($books as $book) {
-            $isbn = $book['isbn'];
-
-            // Handle ISBN keys that PHP may convert to integers
-            $quantity = $cart[$isbn] ?? $cart[(int) $isbn] ?? 0;
-
-            if ($quantity <= 0) {
-                continue;
-            }
-
-            $subtotal = $quantity * $book['selling_price'];
+        foreach ($stmt->fetchAll() as $row) {
+            $lineTotal = round((float) $row['selling_price'] * (int) $row['quantity'], 2);
+            $total += $lineTotal;
 
             $items[] = [
-                'isbn' => $isbn,
-                'title' => $book['title'],
-                'quantity' => $quantity,
-                'unit_price' => $book['selling_price'],
-                'subtotal' => $subtotal,
-                'available_stock' => $book['quantity_in_stock']
+                'isbn'        => $row['isbn'],
+                'title'       => $row['title'],
+                'category'    => $row['category'],
+                'quantity'    => (int) $row['quantity'],
+                'unit_price'  => (float) $row['selling_price'],
+                'line_total'  => $lineTotal,
+                'in_stock'    => (int) $row['quantity_in_stock']
             ];
-
-            $totalPrice += $subtotal;
         }
 
-        return [
-            'success' => true,
-            'data' => [
-                'items' => $items,
-                'total_price' => $totalPrice
-            ]
-        ];
+        return apiOk('OK', [
+            'items'      => $items,
+            'item_count' => array_sum(array_column($items, 'quantity')),
+            'total'      => round($total, 2)
+        ]);
     }
 
-    // Remove a book from the cart
     public function removeFromCart($isbn)
     {
-        if (!isCustomer()) {
-            return [
-                'success' => false,
-                'message' => 'Only customers can modify the shopping cart.'
-            ];
+        if ($error = requireCustomer()) {
+            return $error;
         }
 
-        if (!is_string($isbn) || trim($isbn) === '') {
-            return [
-                'success' => false,
-                'message' => 'Invalid ISBN.'
-            ];
+        $stmt = $this->db->prepare('DELETE FROM cart_item WHERE cart_id = ? AND isbn = ?');
+        $stmt->execute([$this->cartId(), $isbn]);
+
+        if ($stmt->rowCount() === 0) {
+            return apiFail('This book is not in your cart.', 404);
         }
 
-        $isbn = trim($isbn);
-
-        // Handle numeric ISBN keys
-        $key = isset($_SESSION['cart'][$isbn])
-            ? $isbn
-            : (int) $isbn;
-
-        if (!isset($_SESSION['cart'][$key])) {
-            return [
-                'success' => false,
-                'message' => 'Book not found in cart.'
-            ];
-        }
-
-        unset($_SESSION['cart'][$key]);
-
-        return [
-            'success' => true,
-            'message' => 'Book removed from cart successfully.'
-        ];
+        return apiOk('Book removed from your cart.');
     }
 
-    // Empty the shopping cart
     public function clearCart()
     {
-        if (!isCustomer()) {
-            return [
-                'success' => false,
-                'message' => 'Only customers can clear the shopping cart.'
-            ];
+        if ($error = requireCustomer()) {
+            return $error;
         }
 
-        $_SESSION['cart'] = [];
+        $stmt = $this->db->prepare('DELETE FROM cart_item WHERE cart_id = ?');
+        $stmt->execute([$this->cartId()]);
 
-        return [
-            'success' => true,
-            'message' => 'Shopping cart cleared successfully.'
-        ];
+        return apiOk('Your cart is empty.');
     }
 }
 
 ?>
-

@@ -9,13 +9,13 @@
         <link href="assets/style.css" rel="stylesheet" />
         <script defer="" src="assets/app.js"></script>
     </head>
-    <body>
+    <body data-page="login" data-role="public">
         <div class="page">
             <header class="topbar">
                 <a class="logo" href="books.html">Raff</a>
             </header>
             <main class="split gate">
-                <form action="books.html" class="form" data-demo="" method="post">
+                <form class="form" data-api="auth/login" method="post">
                     <h1>Welcome back</h1>
                     <label>Username <input autocomplete="username" name="username" required="" value="" /></label>
                     <label>Password <input autocomplete="current-password" name="password" required="" type="password" /></label>
