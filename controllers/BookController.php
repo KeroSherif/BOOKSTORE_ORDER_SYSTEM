@@ -389,11 +389,12 @@ class BookController
 
         if ($q !== '') {
             $like = likeValue($q);
+            $num = is_numeric($q) ? $q : null;
 
             $where[] = '(b.isbn LIKE ? OR b.title LIKE ? OR b.category LIKE ? OR p.name LIKE ?
-                         OR EXISTS (SELECT 1 FROM book_author y WHERE y.isbn = b.isbn AND y.author_name LIKE ?))';
+                         OR EXISTS (SELECT 1 FROM book_author y WHERE y.isbn = b.isbn AND y.author_name LIKE ?) OR b.publication_year = ? OR b.selling_price = ?)';
 
-            array_push($params, $like, $like, $like, $like, $like);
+            array_push($params, $like, $like, $like, $like, $like, $num, $num);
         }
 
         $clause = $where ? 'WHERE ' . implode(' AND ', $where) : '';
